@@ -1,0 +1,75 @@
+services:
+  namenode:
+    platform: linux/amd64
+    image: bde2020/hadoop-namenode:2.0.0-hadoop3.2.1-java8
+    container_name: namenode
+    hostname: namenode
+    ports:
+      - "9870:9870"
+      - "9000:9000"
+    environment:
+      - CLUSTER_NAME=test
+    env_file:
+      - ./hadoop.env
+    volumes:
+      - namenode_data:/hadoop/dfs/name
+    networks:
+      - sparknet
+
+  datanode:
+    platform: linux/amd64
+    image: bde2020/hadoop-datanode:2.0.0-hadoop3.2.1-java8
+    container_name: datanode
+    hostname: datanode
+    environment:
+      SERVICE_PRECONDITION: "namenode:9870"
+    env_file:
+      - ./hadoop.env
+    volumes:
+      - datanode_data:/hadoop/dfs/data
+    networks:
+      - sparknet
+
+  spark:
+    image: apache/spark:3.5.1-python3
+    container_name: spark
+    hostname: spark
+    depends_on:
+      - namenode
+      - datanode
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./data:/opt/data
+      - ./notebooks:/opt/notebooks
+    command:
+      - tail
+      - -f
+      - /dev/null
+    networks:
+      - sparknet
+
+  jupyter:
+    image: jupyter/pyspark-notebook:spark-3.5.0
+    container_name: jupyter
+    hostname: jupyter
+    depends_on:
+      - namenode
+      - datanode
+    ports:
+      - "8888:8888"
+    volumes:
+      - ./notebooks:/home/jovyan/work
+      - ./data:/home/jovyan/data
+    env_file:
+      - ./hadoop.env
+    networks:
+      - sparknet
+
+networks:
+  sparknet:
+    driver: bridge
+
+volumes:
+  namenode_data:
+  datanode_data:
